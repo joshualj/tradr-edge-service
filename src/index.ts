@@ -6,11 +6,11 @@ import dotenv from 'dotenv';
 import { ApolloServer } from '@apollo/server';
 import { expressMiddleware } from '@apollo/server/express4'; // Integration for Express v4
 import cors from 'cors';       // For Cross-Origin Resource Sharing
-// import { json } from 'body-parser'; // To parse JSON bodies for GraphQL requests
+import { json } from 'body-parser'; // To parse JSON bodies for GraphQL requests
 
 // Import your schema and resolvers
 import { typeDefs } from './schema';    // Your GraphQL schema definition
-import { resolvers } from './resolver'; // Your GraphQL resolvers
+import { resolvers } from './resolver'; // Corrected: Import from './resolver' (singular file name)
 
 dotenv.config(); // Load environment variables from .env
 
@@ -19,8 +19,20 @@ const PORT = process.env.PORT || 3001;
 // Define an asynchronous function to start your Apollo Server and Express app
 async function startApolloServer() {
   const app = express(); // Initialize Express app
-  app.use(express.json()); // This must come BEFORE any routes/middleware that need req.body
 
+  // --- NEW: Apply body-parser.json() globally and log after parsing ---
+  app.use(json()); // Use body-parser's json() middleware for all incoming JSON requests
+  app.use((req, res, next) => {
+    console.log(`[Express] Incoming request: ${req.method} ${req.url}`);
+    // Log req.body AFTER body-parser has had a chance to parse it
+    if (req.body && Object.keys(req.body).length > 0) {
+      console.log('[Express] Request Body (after parsing):', JSON.stringify(req.body, null, 2));
+    } else {
+      console.log('[Express] Request Body: (empty or not parsed yet)');
+    }
+    next(); // Pass control to the next middleware
+  });
+  // --- END NEW ---
 
   // Create an instance of ApolloServer
   const server = new ApolloServer({
@@ -38,11 +50,15 @@ async function startApolloServer() {
   app.use(
     '/graphql',       // The path where your GraphQL API will be served
     cors<cors.CorsRequest>(), // Enable CORS for GraphQL endpoint
-    //json(),           // Parse JSON request bodies (required by Apollo Server)
+    // json(), // Moved this middleware to app.use() above for global application
     expressMiddleware(server, { // Connect Apollo Server to Express
       // Optional: Define a context function to pass shared objects to all resolvers
       // e.g., databases, authentication tokens, user info.
-      context: async ({ req }) => ({ token: req.headers.authorization }), // Example
+      context: async ({ req }) => {
+        // This context function will only be reached if Apollo Server successfully parses the GraphQL request.
+        // The body logging is now handled earlier by the global middleware.
+        return { token: req.headers.authorization }; // Example
+      },
     }),
   );
 
