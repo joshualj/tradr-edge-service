@@ -25,6 +25,14 @@ export const typeDefs = gql`
     bollingerBandSignal: String # e.g., "Upper Band Breakout", "Within Bands"
     signalScore: Int # e.g., +30, -15
     scoreInterpretation: String # e.g., "Strong Buy", "Sell"
+    historicalPrices: [HistoricalPrice]
+  }
+
+  # *** NEW TYPE: HistoricalPrice ***
+  # Defines the structure of each historical price point from the backend
+  type HistoricalPrice {
+    date: String!
+    close: Float!
   }
 
   # Define a type for indicator values, matching the Map<String, Double> from Java

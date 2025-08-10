@@ -5,6 +5,13 @@ import { GraphQLError } from 'graphql';
 
 const SPRING_BOOT_BACKEND_BASE_URL = process.env.SPRING_BOOT_BACKEND_URL || 'http://localhost:8080/api/stock';
 
+
+// Defining a new interface for HistoricalPrice to match the Java DTO
+interface HistoricalPrice {
+  date: string; // LocalDate in Java is serialized as a String
+  close: number;
+}
+
 // Defining an interface for the expected JSON response from your Spring Boot backend
 // This should now match the StockAnalysisResponse.java class
 interface BackendAnalysisResponse {
@@ -24,6 +31,7 @@ interface BackendAnalysisResponse {
   bollingerBandSignal: string | null;
   signalScore: number | null;
   scoreInterpretation: string | null;
+  historicalPrices: HistoricalPrice[] | null;
 }
 
 export const resolvers = {
@@ -75,6 +83,7 @@ export const resolvers = {
           bollingerBandSignal,
           signalScore,
           scoreInterpretation,
+          historicalPrices
         } = backendResponse.data;
 
         // Return the data formatted according to the StockAnalysisResult GraphQL type
@@ -93,6 +102,7 @@ export const resolvers = {
           bollingerBandSignal,
           signalScore,
           scoreInterpretation,
+          historicalPrices
         };
 
       } catch (error: any) {
@@ -125,6 +135,7 @@ export const resolvers = {
                 bollingerBandSignal: null,
                 signalScore: null,
                 scoreInterpretation: null,
+                historicalPrices: null
             };
         } else if (axios.isAxiosError(error) && error.request) {
             // Backend service is unreachable or did not respond
@@ -143,6 +154,7 @@ export const resolvers = {
                 bollingerBandSignal: null,
                 signalScore: null,
                 scoreInterpretation: null,
+                historicalPrices: null
             };
         } else {
             // Any other unexpected error in the edge service itself
@@ -161,6 +173,7 @@ export const resolvers = {
                 bollingerBandSignal: null,
                 signalScore: null,
                 scoreInterpretation: null,
+                historicalPrices: null
             };
         }
       }
