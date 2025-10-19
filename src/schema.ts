@@ -16,15 +16,14 @@ export const typeDefs = gql`
 
     # --- NEW FIELDS FOR TECHNICAL INDICATORS AND SCORING ---
     latestPrice: Float # Current price
-    # Representing the Map<String, Double> from Java.
-    # We define an explicit object type for the known indicator keys.
-    indicatorValues: IndicatorValues 
 
-    rsiSignal: String # e.g., "Oversold", "Neutral", "Overbought"
-    macdSignal: String # e.g., "Bullish Crossover", "Bearish Trend"
-    bollingerBandSignal: String # e.g., "Upper Band Breakout", "Within Bands"
-    signalScore: Int # e.g., +30, -15
-    scoreInterpretation: String # e.g., "Strong Buy", "Sell"
+    # The TechnicalIndicators DTO from the backend
+    indicators: TechnicalIndicatorsResult
+
+    signalScore: Int # e.g., +3, -2
+    probability: Float # New field from backend
+    scoreInterpretation: String # e.g., "Buy", "Strong Sell"
+
     historicalPrices: [HistoricalPrice]
   }
 
@@ -35,18 +34,38 @@ export const typeDefs = gql`
     close: Float!
   }
 
-  # Define a type for indicator values, matching the Map<String, Double> from Java
-  # This assumes a fixed set of keys for the indicatorValues map.
-  type IndicatorValues {
-    SMA50: Float
-    RSI: Float
-    MACD_Line: Float
-    MACD_Signal: Float
-    MACD_Histogram: Float
-    BB_Middle: Float
-    BB_Upper: Float
-    BB_Lower: Float
-    # Add other indicators here if your backend map can contain more keys
+  # *** NEW TYPE: TechnicalIndicatorsResult ***
+  # Defines the structure of the nested TechnicalIndicators DTO from Java
+  type TechnicalIndicatorsResult {
+    # Indicator Values
+    sma50: Float
+    ema20: Float # BigDecimal mapped to Float
+    rsi: Float
+    macdLine: Float
+    macdSignal: Float
+    macdHistogram: Float
+    bbMiddle: Float
+    bbUpper: Float
+    bbLower: Float
+    percentageChangeFromMean: Float
+    atr: Float
+
+    # Signals derived from indicators
+    rsiSignal: String
+    macdSignalInterpretation: String
+    bollingerBandSignal: String
+
+    latestVolume: Float
+    volume20DayAvg: [Float] # List<BigDecimal> mapped to [Float]
+    marketCap: Float
+    volatility: Float
+    sentiment: Float
+    probability: Float
+    latestClosePrice: Float
+    latestNetIncome: Float # BigDecimal mapped to Float
+    peRatioTtm: Float
+    sharesOutstanding: Float
+    sp500PeProxy: Float
   }
 
   type Query {

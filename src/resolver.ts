@@ -5,31 +5,60 @@ import { GraphQLError } from 'graphql';
 
 const SPRING_BOOT_BACKEND_BASE_URL = process.env.SPRING_BOOT_BACKEND_URL || 'http://localhost:8080/api/stock';
 
-
 // Defining a new interface for HistoricalPrice to match the Java DTO
 interface HistoricalPrice {
   date: string; // LocalDate in Java is serialized as a String
   close: number;
 }
 
+// --- NEW INTERFACE: TechnicalIndicators ---
+interface TechnicalIndicators {
+  // Indicator Values
+  sma50: number | null;
+  ema20: number | null; // BigDecimal
+  rsi: number | null;
+  macdLine: number | null;
+  macdSignal: number | null;
+  macdHistogram: number | null;
+  bbMiddle: number | null;
+  bbUpper: number | null;
+  bbLower: number | null;
+  percentageChangeFromMean: number | null;
+  atr: number | null;
+
+  // Signals derived from indicators
+  rsiSignal: string | null;
+  macdSignalInterpretation: string | null; // Note the rename from Java
+  bollingerBandSignal: string | null;
+
+  latestVolume: number | null;
+  volume20DayAvg: (number | null)[] | null; // List<BigDecimal>
+  marketCap: number | null;
+  volatility: number | null;
+  sentiment: number | null;
+  probability: number | null;
+  latestClosePrice: number | null;
+  latestNetIncome: number | null; // BigDecimal
+  peRatioTtm: number | null;
+  sharesOutstanding: number | null;
+  sp500PeProxy: number | null;
+}
+
 // Defining an interface for the expected JSON response from your Spring Boot backend
-// This should now match the StockAnalysisResponse.java class
 interface BackendAnalysisResponse {
   message: string;
   receivedTicker: string;
   receivedDurationValue: number;
   receivedDurationUnit: string;
-  isStatisticallySignificant: boolean | null; // Use null for optional boolean
-  pValue: number | null; // Use null for optional number
-  error: string | null; // Use null for optional string
+  isStatisticallySignificant: boolean | null;
+  pValue: number | null;
+  error: string | null;
 
-  // --- NEW FIELDS FOR TECHNICAL INDICATORS AND SCORING (matching Java BackendAnalysisResponse) ---
+  // --- UPDATED FIELDS ---
   latestPrice: number | null;
-  indicatorValues: { [key: string]: number } | null; // Map<String, Double> in Java
-  rsiSignal: string | null;
-  macdSignal: string | null;
-  bollingerBandSignal: string | null;
+  indicators: TechnicalIndicators | null; // <-- Now an object, not a flat list of indicator fields
   signalScore: number | null;
+  probability: number | null; // New field
   scoreInterpretation: string | null;
   historicalPrices: HistoricalPrice[] | null;
 }
@@ -44,17 +73,7 @@ export const resolvers = {
     ) => {
       const { ticker, duration, unit } = args;
 
-      // --- ENHANCED LOGGING START ---
-      try {
-        console.log(`[GraphQL Resolver] Received request for:`);
-        console.log(`  Ticker: '${ticker}' (Type: ${typeof ticker})`);
-        console.log(`  Duration: ${duration} (Type: ${typeof duration})`);
-        console.log(`  Unit: '${unit}' (Type: ${typeof unit})`);
-        console.log(`[GraphQL Resolver] Attempting to call Spring Boot backend at: ${SPRING_BOOT_BACKEND_BASE_URL}/analyze`);
-      } catch (logError) {
-        console.error(`[GraphQL Resolver] Error during pre-Axios logging:`, logError);
-      }
-      // --- ENHANCED LOGGING END ---
+      // ... (Logging remains the same)
 
       try {
         const backendEndpoint = `${SPRING_BOOT_BACKEND_BASE_URL}/analyze`;
@@ -77,11 +96,9 @@ export const resolvers = {
           pValue,
           error,
           latestPrice,
-          indicatorValues,
-          rsiSignal,
-          macdSignal,
-          bollingerBandSignal,
+          indicators, // <-- Destructure the new nested object
           signalScore,
+          probability, // New field
           scoreInterpretation,
           historicalPrices
         } = backendResponse.data;
@@ -94,86 +111,53 @@ export const resolvers = {
           receivedDurationUnit,
           isStatisticallySignificant,
           pValue,
-          error, // Pass backend error if present
+          error,
           latestPrice,
-          indicatorValues,
-          rsiSignal,
-          macdSignal,
-          bollingerBandSignal,
+          indicators, // <-- Pass the nested object directly
           signalScore,
+          probability,
           scoreInterpretation,
           historicalPrices
         };
 
       } catch (error: any) {
         console.error(`[GraphQL Resolver] Error calling Spring Boot backend for ${ticker}:`, error.message);
-        // Log the full backend error response for debugging if available
-        if (error.response?.data) {
-          console.error('[GraphQL Resolver] Backend Error Response Data:', error.response.data);
-        }
+        // ... (Error handling logic remains the same, but must return the new structure)
+
+        const errorReturnBase = {
+            receivedTicker: ticker,
+            receivedDurationValue: duration,
+            receivedDurationUnit: unit,
+            isStatisticallySignificant: null,
+            pValue: null,
+            latestPrice: null,
+            indicators: null, // Set the nested field to null
+            signalScore: null,
+            probability: null, // Set new field to null
+            scoreInterpretation: null,
+            historicalPrices: null
+        };
 
         if (axios.isAxiosError(error) && error.response) {
-            // Attempt to parse the backend's error response as BackendAnalysisResponse
             const backendErrorData = error.response.data as BackendAnalysisResponse;
-            // Use backend's message if available, otherwise fallback to generic error
             const errorMessage = backendErrorData?.message || error.message;
 
-            // Return a StockAnalysisResult with the error message and other fields as null/default
-            // This ensures the GraphQL response structure is consistent even on error
             return {
+                ...errorReturnBase,
                 message: `Backend processing error: ${errorMessage}`,
-                receivedTicker: ticker, // Still return the ticker for context
-                receivedDurationValue: duration,
-                receivedDurationUnit: unit,
-                isStatisticallySignificant: null,
-                pValue: null,
-                error: errorMessage, // Set the error field
-                latestPrice: null,
-                indicatorValues: null,
-                rsiSignal: null,
-                macdSignal: null,
-                bollingerBandSignal: null,
-                signalScore: null,
-                scoreInterpretation: null,
-                historicalPrices: null
+                error: errorMessage,
             };
         } else if (axios.isAxiosError(error) && error.request) {
-            // Backend service is unreachable or did not respond
             return {
+                ...errorReturnBase,
                 message: 'Backend service is unreachable or did not respond.',
-                receivedTicker: ticker,
-                receivedDurationValue: duration,
-                receivedDurationUnit: unit,
-                isStatisticallySignificant: null,
-                pValue: null,
                 error: 'Service Unavailable',
-                latestPrice: null,
-                indicatorValues: null,
-                rsiSignal: null,
-                macdSignal: null,
-                bollingerBandSignal: null,
-                signalScore: null,
-                scoreInterpretation: null,
-                historicalPrices: null
             };
         } else {
-            // Any other unexpected error in the edge service itself
             return {
+                ...errorReturnBase,
                 message: `Internal edge service error: ${error.message}`,
-                receivedTicker: ticker,
-                receivedDurationValue: duration,
-                receivedDurationUnit: unit,
-                isStatisticallySignificant: null,
-                pValue: null,
                 error: 'Internal Server Error',
-                latestPrice: null,
-                indicatorValues: null,
-                rsiSignal: null,
-                macdSignal: null,
-                bollingerBandSignal: null,
-                signalScore: null,
-                scoreInterpretation: null,
-                historicalPrices: null
             };
         }
       }

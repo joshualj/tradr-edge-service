@@ -50,7 +50,7 @@ async function startApolloServer() {
   app.use(
     '/graphql',       // The path where your GraphQL API will be served
     cors<cors.CorsRequest>(), // Enable CORS for GraphQL endpoint
-    // json(), // Moved this middleware to app.use() above for global application
+    json(), // Moved this middleware to app.use() above for global application
     expressMiddleware(server, { // Connect Apollo Server to Express
       // Optional: Define a context function to pass shared objects to all resolvers
       // e.g., databases, authentication tokens, user info.
